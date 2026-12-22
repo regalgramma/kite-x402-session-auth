@@ -50,7 +50,8 @@ export class X402SessionAuth {
    *
    * The operation id is generated locally (`op_` + 8 random bytes) and the payload
    * is hashed with SHA-256 so the stored record can be audited without retaining
-   * the original payload body.
+   * the original payload body. Note that key ordering in `payload` affects the
+   * digest, so callers should serialize consistently when comparing digests.
    *
    * @param payload - Arbitrary operation payload; serialized with `JSON.stringify` before hashing.
    * @param receipt - Optional x402 receipt. When present the record status is `VERIFIED`,
@@ -86,6 +87,10 @@ export class X402SessionAuth {
 
   /**
    * Summarize the in-memory ledger.
+   *
+   * Counts are computed on demand by scanning the ledger, so the cost grows with
+   * the number of tracked operations. Records marked `PENDING` are included in
+   * `totalRecords` but not in `verifiedCount`.
    *
    * @returns Total number of tracked operations and how many are `VERIFIED`.
    */
