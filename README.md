@@ -81,6 +81,16 @@ const result = engine.processOperation({
 console.log("Execution Digest:", result.payloadDigest);
 ```
 
+### What the example does
+
+1. **`config`** describes the agent identity (`agentId`, `accountAddress`) and the Kite Chain RPC endpoint used to verify receipts. `settlementThreshold` is the minimum allowance (in base units) required before an operation is attempted, and `timeoutMs` bounds how long the engine waits on RPC calls.
+2. **`new X402SessionAuth(config, privateKey)`** creates the stateless session engine. The private key is used only to sign ephemeral session keys and delegated allowances — it is never transmitted to the gateway.
+3. **`engine.initialize()`** prepares the ephemeral session key and registers the delegated allowance on-chain. Call it once before processing operations.
+4. **`engine.processOperation(...)`** runs a single x402-protected action. If the gateway replies with `HTTP 402`, the engine signs the receipt and retries with the `X-Payment-Receipt` header automatically.
+5. **`result.payloadDigest`** is the tamper-resistant digest of the executed operation, suitable for logging, auditing, or anchoring as verifiable computation.
+
+> **Note:** `X402PaymentHandler` is re-exported for advanced use cases where you need to drive the 402 challenge/response handshake manually instead of relying on `processOperation`.
+
 ---
 
 ## 🧪 Testing
