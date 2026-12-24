@@ -39,6 +39,31 @@ function runTests() {
   assert.strictEqual(receipt.payer, config.accountAddress);
   assert.ok(handler.verifyReceipt(receipt, requirement));
 
+  // Test 2b: Boundary checks for expired and zero-amount requirements
+  const expiredRequirement: X402PaymentRequirement = {
+    ...requirement,
+    nonce: "nonce-expired",
+    expiry: Date.now() - 1000,
+  };
+  const expiredReceipt = handler.generateReceipt(expiredRequirement);
+  assert.strictEqual(
+    handler.verifyReceipt(expiredReceipt, expiredRequirement),
+    false,
+    "expired requirement must not verify"
+  );
+
+  const zeroAmountRequirement: X402PaymentRequirement = {
+    ...requirement,
+    nonce: "nonce-zero",
+    amount: 0n,
+  };
+  const zeroAmountReceipt = handler.generateReceipt(zeroAmountRequirement);
+  assert.strictEqual(
+    handler.verifyReceipt(zeroAmountReceipt, zeroAmountRequirement),
+    false,
+    "zero-amount requirement must not verify"
+  );
+
   // Test 3: Verified operation processing
   const verifiedOp = engine.processOperation({ action: "paid_execution" }, receipt);
   assert.strictEqual(verifiedOp.status, "VERIFIED");
