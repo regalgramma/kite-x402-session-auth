@@ -3,6 +3,16 @@ import { X402SessionAuth } from "../src/core/engine";
 import { X402PaymentHandler } from "../src/x402/client";
 import { X402PaymentRequirement } from "../src/types";
 
+/**
+ * End-to-end smoke tests for the stateless x402 session auth flow.
+ *
+ * Covers three paths:
+ * 1. Operation processing without payment (recorded as PENDING).
+ * 2. x402 receipt generation and verification, including expiry and
+ *    zero-amount boundary checks that must be rejected.
+ * 3. Operation processing with a verified receipt (recorded as VERIFIED)
+ *    and the resulting aggregate stats.
+ */
 function runTests() {
   console.log("Running test suite for kite-x402-session-auth...");
 
@@ -18,6 +28,7 @@ function runTests() {
   engine.initialize();
 
   // Test 1: Operation processing
+  // An unverified operation should be recorded as PENDING with a generated id.
   const op = engine.processOperation({ action: "test_inference", query: "kite-protocol" });
   assert.strictEqual(op.status, "PENDING");
   assert.ok(op.id.startsWith("op_"));
@@ -40,6 +51,7 @@ function runTests() {
   assert.ok(handler.verifyReceipt(receipt, requirement));
 
   // Test 2b: Boundary checks for expired and zero-amount requirements
+  // Expired requirements must never verify, even with a matching receipt.
   const expiredRequirement: X402PaymentRequirement = {
     ...requirement,
     nonce: "nonce-expired",
@@ -52,6 +64,7 @@ function runTests() {
     "expired requirement must not verify"
   );
 
+  // Zero-amount requirements must also be rejected as invalid payments.
   const zeroAmountRequirement: X402PaymentRequirement = {
     ...requirement,
     nonce: "nonce-zero",
@@ -65,6 +78,7 @@ function runTests() {
   );
 
   // Test 3: Verified operation processing
+  // A valid receipt upgrades the operation to VERIFIED and is counted in stats.
   const verifiedOp = engine.processOperation({ action: "paid_execution" }, receipt);
   assert.strictEqual(verifiedOp.status, "VERIFIED");
 
