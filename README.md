@@ -3,7 +3,7 @@
 [![KiteAI Ecosystem](https://img.shields.io/badge/Ecosystem-KiteAI-blue.svg)](https://gokite.ai)
 [![Protocol](https://img.shields.io/badge/Protocol-x402-purple.svg)](https://x402.org)
 [![Network](https://img.shields.io/badge/Network-Kite_Testnet_(2368)-green.svg)](https://rpc-testnet.gokite.ai)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![License](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 > Stateless Ephemeral Session Key & Delegated Allowance Manager for x402 Services
 
@@ -90,6 +90,17 @@ console.log("Execution Digest:", result.payloadDigest);
 5. **`result.payloadDigest`** is the tamper-resistant digest of the executed operation, suitable for logging, auditing, or anchoring as verifiable computation.
 
 > **Note:** `X402PaymentHandler` is re-exported for advanced use cases where you need to drive the 402 challenge/response handshake manually instead of relying on `processOperation`.
+
+---
+
+## 🛡️ Validation & Error Handling
+
+The engine validates its inputs at the boundary so misconfiguration fails fast, before any RPC call or receipt signing is attempted:
+
+* **Configuration checks** — `agentId` and `accountAddress` must be non-empty strings, `rpcEndpoint` must be a well-formed `http(s)` URL, `timeoutMs` must be a positive finite number, and `settlementThreshold` must be a non-negative `bigint` (a non-`bigint` value is rejected rather than coerced).
+* **Key checks** — the private key passed to the constructor must be a non-empty, hex-encoded string; empty or malformed keys throw immediately instead of producing an unusable session key.
+* **Operation checks** — `processOperation` requires a non-empty `action` string and a plain-object `parameters` payload. Invalid input throws a descriptive `Error` and never reaches the network.
+* **Failure surfacing** — RPC timeouts and malformed `HTTP 402` challenges are surfaced as typed errors so callers can retry safely, rather than being silently swallowed or returning a partial result.
 
 ---
 
