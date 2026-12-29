@@ -112,7 +112,7 @@ Run the included unit test suite:
 npx ts-node test/engine.test.ts
 ```
 
-All core state transitions and x402 payment handshakes are fully covered with deterministic assertions.
+All core state transitions and x402 payment handshakes are fully covered with deterministic assertions. The suite also includes edge-case assertions for boundary validation — for example, a non-`bigint` `settlementThreshold` is asserted to throw rather than be coerced, and empty or malformed private keys are asserted to fail fast before any session key is derived.
 
 ---
 
