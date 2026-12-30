@@ -98,9 +98,11 @@ console.log("Execution Digest:", result.payloadDigest);
 The engine validates its inputs at the boundary so misconfiguration fails fast, before any RPC call or receipt signing is attempted:
 
 * **Configuration checks** — `agentId` and `accountAddress` must be non-empty strings, `rpcEndpoint` must be a well-formed `http(s)` URL, `timeoutMs` must be a positive finite number, and `settlementThreshold` must be a non-negative `bigint` (a non-`bigint` value is rejected rather than coerced).
-* **Key checks** — the private key passed to the constructor must be a non-empty, hex-encoded string; empty or malformed keys throw immediately instead of producing an unusable session key.
+* **Key checks** — the private key passed to the constructor must be a non-empty, hex-encoded string; empty or malformed keys throw immediately instead of producing an unusable session key. Validation happens before any session key derivation, so no key material is ever derived from invalid input.
 * **Operation checks** — `processOperation` requires a non-empty `action` string and a plain-object `parameters` payload. Invalid input throws a descriptive `Error` and never reaches the network.
 * **Failure surfacing** — RPC timeouts and malformed `HTTP 402` challenges are surfaced as typed errors so callers can retry safely, rather than being silently swallowed or returning a partial result.
+
+> **Boundary guarantee:** every check above runs synchronously at the API boundary. A rejected input never triggers an RPC call, never signs a receipt, and never mutates engine state.
 
 ---
 
