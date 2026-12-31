@@ -11,6 +11,11 @@ import { X402PaymentHandler } from "../x402/client";
  * Ephemeral session keys and delegated allowances are handled by the underlying
  * {@link X402PaymentHandler}, while this class owns the operation ledger.
  *
+ * The ledger is a plain in-memory `Map` with no eviction or TTL: records live for
+ * the lifetime of this instance and are lost when it is garbage collected. Callers
+ * that need durable auditing should persist the returned {@link ExecutionRecord}s
+ * themselves.
+ *
  * Typical lifecycle:
  * 1. Construct with an {@link AgentConfig} and the agent's private key.
  * 2. Call {@link initialize} once to log the active agent and Kite Network chain id.
@@ -28,7 +33,9 @@ export class X402SessionAuth {
    * Create a session auth manager for a single agent.
    *
    * @param config - Agent configuration, including `agentId` and `accountAddress`.
-   * @param privateKey - Private key used to sign x402 payment requests.
+   * @param privateKey - Private key used to sign x402 payment requests. It is passed
+   *                     straight to {@link X402PaymentHandler} and never stored on
+   *                     this class or written to the ledger.
    */
   constructor(config: AgentConfig, privateKey: string) {
     this.config = config;
@@ -39,7 +46,8 @@ export class X402SessionAuth {
    * Log that the manager is ready for the configured agent on Kite Network.
    *
    * This is intentionally side-effect free beyond the log line; no network
-   * handshake or key material is persisted.
+   * handshake or key material is persisted. It is safe to call more than once,
+   * though each call emits another log line.
    */
   public initialize(): void {
     console.log(`[X402SessionAuth] Initialized for agent ${this.config.agentId} on Kite Network (chainId: 2368)`);
@@ -52,6 +60,12 @@ export class X402SessionAuth {
    * is hashed with SHA-256 so the stored record can be audited without retaining
    * the original payload body. Note that key ordering in `payload` affects the
    * digest, so callers should serialize consistently when comparing digests.
+   *
+   * The receipt is stored verbatim and is not validated here: supplying any
+   * truthy receipt marks the record `VERIFIED`, so callers are responsible for
+   * confirming settlement before passing one in. Values that `JSON.stringify`
+   * drops (for example `undefined` properties or functions) do not contribute to
+   * the digest.
    *
    * @param payload - Arbitrary operation payload; serialized with `JSON.stringify` before hashing.
    * @param receipt - Optional x402 receipt. When present the record status is `VERIFIED`,
@@ -78,8 +92,11 @@ export class X402SessionAuth {
   /**
    * Look up a previously processed operation by its generated id.
    *
+   * Records are never evicted, so this returns `undefined` only when the id was
+   * never issued by this instance.
+   *
    * @param id - Operation id returned by {@link processOperation}.
-   * @returns The matching record, or `undefined` when the id is unknown or evicted.
+   * @returns The matching record, or `undefined` when the id is unknown.
    */
   public getRecord(id: string): ExecutionRecord | undefined {
     return this.records.get(id);
