@@ -6,16 +6,23 @@ import { X402PaymentRequirement } from "../src/types";
 /**
  * End-to-end smoke tests for the stateless x402 session auth flow.
  *
- * Covers three paths:
+ * The suite exercises the public surface of `X402SessionAuth` and
+ * `X402PaymentHandler` without any network or persistence layer:
+ *
  * 1. Operation processing without payment (recorded as PENDING).
  * 2. x402 receipt generation and verification, including expiry and
  *    zero-amount boundary checks that must be rejected.
  * 3. Operation processing with a verified receipt (recorded as VERIFIED)
  *    and the resulting aggregate stats.
+ *
+ * Each section builds on the previous one, so the engine instance is
+ * shared across all three paths and the final stats assertion reflects
+ * the combined history of every operation processed above.
  */
 function runTests() {
   console.log("Running test suite for kite-x402-session-auth...");
 
+  // Shared configuration used by both the engine and the payment handler.
   const config = {
     agentId: "test-agent-001",
     accountAddress: "0x1111111111111111111111111111111111111111",
@@ -34,6 +41,8 @@ function runTests() {
   assert.ok(op.id.startsWith("op_"));
 
   // Test 2: x402 receipt generation & verification
+  // Build a valid payment requirement and confirm the handler produces a
+  // receipt attributed to the configured payer that verifies cleanly.
   const handler = new X402PaymentHandler("test-key", config.accountAddress);
   const requirement: X402PaymentRequirement = {
     scheme: "x402",
@@ -52,6 +61,8 @@ function runTests() {
 
   // Test 2b: Boundary checks for expired and zero-amount requirements
   // Expired requirements must never verify, even with a matching receipt.
+  // The receipt is generated from the expired requirement itself so that
+  // only the expiry window can cause the rejection.
   const expiredRequirement: X402PaymentRequirement = {
     ...requirement,
     nonce: "nonce-expired",
@@ -65,6 +76,8 @@ function runTests() {
   );
 
   // Zero-amount requirements must also be rejected as invalid payments.
+  // As with expiry, the receipt matches the requirement exactly, isolating
+  // the amount boundary as the sole reason for rejection.
   const zeroAmountRequirement: X402PaymentRequirement = {
     ...requirement,
     nonce: "nonce-zero",
@@ -82,6 +95,8 @@ function runTests() {
   const verifiedOp = engine.processOperation({ action: "paid_execution" }, receipt);
   assert.strictEqual(verifiedOp.status, "VERIFIED");
 
+  // Aggregate stats should account for both operations processed so far:
+  // the PENDING one from Test 1 and the VERIFIED one above.
   const stats = engine.getStats();
   assert.strictEqual(stats.totalRecords, 2);
   assert.strictEqual(stats.verifiedCount, 1);
