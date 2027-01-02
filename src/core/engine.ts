@@ -48,6 +48,8 @@ export class X402SessionAuth {
    * This is intentionally side-effect free beyond the log line; no network
    * handshake or key material is persisted. It is safe to call more than once,
    * though each call emits another log line.
+   *
+   * @returns Nothing; the only observable effect is the emitted log line.
    */
   public initialize(): void {
     console.log(`[X402SessionAuth] Initialized for agent ${this.config.agentId} on Kite Network (chainId: 2368)`);
